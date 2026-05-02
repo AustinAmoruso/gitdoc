@@ -189,10 +189,9 @@
           "default": "vscode",
           "enum": [
             "vscode",
-            "antigravity",
-            "gemini-cli"
+            "gemini"
           ],
-          "markdownDescription": "Specifies the AI provider to use for commit message generation. Defaults to `vscode` (built-in language models). You can also configure it to use `antigravity` or `gemini-cli`."
+          "markdownDescription": "Specifies the AI provider to use for commit message generation. Defaults to `vscode` (built-in language models). You can also configure it to use the `gemini` CLI."
         }
       }
     },

@@ -92,37 +92,33 @@ You are a developer working on a project that uses Git for version control. You 
 * When multiple files have been changed, give priority to edited files, followed by added files, and then renamed/deleted files.
 * When a change includes adding an emoji to a list item in markdown, then interpret a runner emoji as marking it as in progress, a checkmark emoji as meaning its completed, and a muscle emoji as meaning its a stretch goal.
 ${config.aiUseEmojis ? "* Prepend an emoji to the message that expresses the nature of the changes, and is as specific/relevant to the subject and/or action of the changes as possible.\n" : ""}
-# Code change diffs
+${config.aiCustomInstructions ? `# Additional Instructions (Important!)\n\n${config.aiCustomInstructions}\n` : ""}`;
 
-${diffs.join("\n\n")}
-
-${config.aiCustomInstructions ? `# Additional Instructions (Important!)
-  
-${config.aiCustomInstructions}
-` : ""}
-# Commit message
-
-`;
-
-  if (config.aiProvider === "antigravity" || config.aiProvider === "gemini-cli") {
+  if (config.aiProvider === "gemini") {
     return new Promise((resolve) => {
-      const args = config.aiProvider === "antigravity" ? ["chat", "-m", "ask", "Generate a commit message based on the diff", "-"] : [];
-      const child = cp.spawn(config.aiProvider, args);
+      const child = cp.spawn("gemini", ["--skip-trust", "-p", prompt]);
       let summary = "";
       child.stdout.on("data", (data) => summary += data.toString());
       child.on("close", (code) => {
         if (code === 0 && summary.trim()) {
-          resolve(summary.trim());
+          // Strip out any ANSI color codes and markdown codeblocks if they exist
+          let cleanSummary = summary.replace(/\x1b\[[0-9;]*m/g, '').trim();
+          cleanSummary = cleanSummary.replace(/^```[a-z]*\n/g, '').replace(/\n```$/g, '').trim();
+          resolve(cleanSummary);
         } else {
           resolve(null);
         }
       });
       child.on("error", () => resolve(null));
 
-      child.stdin.write(prompt);
+      // Pipe the diffs into stdin
+      child.stdin.write(diffs.join("\n\n"));
       child.stdin.end();
     });
   }
+
+  // The built-in vscode provider needs the diff included in the prompt
+  const fullPrompt = `${prompt}\n\n# Code change diffs\n\n${diffs.join("\n\n")}\n\n# Commit message\n\n`;
 
   const model = await vscode.lm.selectChatModels({ family: config.aiModel });
   if (!model || model.length === 0) return null;
@@ -130,7 +126,7 @@ ${config.aiCustomInstructions}
   const response = await model[0].sendRequest([{
     role: vscode.LanguageModelChatMessageRole.User,
     name: "User",
-    content: prompt
+    content: fullPrompt
   }]);
 
   let summary = "";
