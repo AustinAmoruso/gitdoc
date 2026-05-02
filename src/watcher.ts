@@ -5,6 +5,7 @@ import { DateTime } from "luxon";
 import { store } from "./store";
 import { reaction } from "mobx";
 import * as minimatch from "minimatch";
+import * as cp from "child_process";
 
 const REMOTE_NAME = "origin";
 
@@ -81,9 +82,6 @@ async function generateCommitMessage(repository: Repository, changedUris: vscode
 ${fileDiff}`;
     }));
 
-  const model = await vscode.lm.selectChatModels({ family: config.aiModel });
-  if (!model || model.length === 0) return null;
-
   const prompt = `# Instructions
 
 You are a developer working on a project that uses Git for version control. You have made some changes to the codebase and are preparing to commit them to the repository. Your task is to summarize the changes that you have made into a concise commit message that describes the essence of the changes that were made.
@@ -105,6 +103,29 @@ ${config.aiCustomInstructions}
 # Commit message
 
 `;
+
+  if (config.aiProvider === "antigravity" || config.aiProvider === "gemini-cli") {
+    return new Promise((resolve) => {
+      const args = config.aiProvider === "antigravity" ? ["chat", "-m", "ask", "Generate a commit message based on the diff", "-"] : [];
+      const child = cp.spawn(config.aiProvider, args);
+      let summary = "";
+      child.stdout.on("data", (data) => summary += data.toString());
+      child.on("close", (code) => {
+        if (code === 0 && summary.trim()) {
+          resolve(summary.trim());
+        } else {
+          resolve(null);
+        }
+      });
+      child.on("error", () => resolve(null));
+
+      child.stdin.write(prompt);
+      child.stdin.end();
+    });
+  }
+
+  const model = await vscode.lm.selectChatModels({ family: config.aiModel });
+  if (!model || model.length === 0) return null;
 
   const response = await model[0].sendRequest([{
     role: vscode.LanguageModelChatMessageRole.User,

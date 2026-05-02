@@ -183,6 +183,16 @@
           "type": "string",
           "default": null,
           "markdownDescription": "Specifies custom instructions to use when generating commit messages (e.g. use conventional commit syntax, use emojis). This setting only applies when `GitDoc > AI: Enabled` is set to `true`."
+        },
+        "gitdoc.ai.provider": {
+          "type": "string",
+          "default": "vscode",
+          "enum": [
+            "vscode",
+            "antigravity",
+            "gemini-cli"
+          ],
+          "markdownDescription": "Specifies the AI provider to use for commit message generation. Defaults to `vscode` (built-in language models). You can also configure it to use `antigravity` or `gemini-cli`."
         }
       }
     },
