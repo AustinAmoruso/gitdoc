@@ -72,5 +72,8 @@ export default {
   },
   get aiUseEmojis() {
     return config().get("ai.useEmojis", false);
+  },
+  get aiProvider() {
+    return config().get("ai.provider", "vscode");
   }
 };
